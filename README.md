@@ -46,3 +46,19 @@ Takes notes directly in context with your paper. You can use the toggle at the t
 This project uses a separate server & client to run the web application. While Open Paper is open-source, it is not optimized for self-hosting. Our main focus is to make the most useful AI-assisted assistant for research.
 
 For instructions on how to set up the project for local development, see [DEVELOPMENT.md](./DEVELOPMENT.md).
+
+## Fork-specific setup (second brain)
+
+This fork can mirror user highlights into an Obsidian vault and call a pluggable coworker plus citation checks.
+
+Environment variables live in `server/.env.example` (copy to `server/.env`). Important keys:
+
+- `BRAIN_API_TOKEN` and optional `BRAIN_BASE_URL` (default `https://127.0.0.1:27124`) for the Obsidian Local REST API plugin. Set `BRAIN_TLS_VERIFY=true` only if you terminate TLS with a trusted certificate.
+- `ANTHROPIC_API_KEY` and optional `LLM_MODEL` (default `claude-sonnet-4-6`) for the Claude coworker used by `/api/brain/*`.
+- `OPENPAPER_VAULT_REVIEW_PREFIX` (default `projects/openpaper/reviews`) controls where per-paper `*.review.md` sidecar files are written.
+- `OPENPAPER_LEARN_NOTE_PATH` (default `me/reviewing.md`) is where distill results append.
+- Optional `SEMANTIC_SCHOLAR_API_KEY` for higher Semantic Scholar rate limits.
+
+Swapping the coworker provider means implementing `Coworker` in `server/app/openpaper_coworker/` and wiring `server/app/api/brain_api.py` to your class instead of `ClaudeCoworker`. Swapping off Obsidian means implementing `BrainBackend` (see `server/app/openpaper_brain/backend.py`) and returning that implementation from a small factory next to `obsidian_brain_from_env`.
+
+Run `make install` then `make test` from the repo root for the new Python modules.

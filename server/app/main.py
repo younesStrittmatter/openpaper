@@ -7,6 +7,7 @@ from app.api.api import router
 from app.api.auth_api import auth_router
 from app.api.conversation_api import conversation_router
 from app.api.discover_api import discover_router
+from app.api.brain_api import brain_router
 from app.api.highlight_api import highlight_router
 from app.api.message_api import message_router
 from app.api.onboarding_api import onboarding_router
@@ -67,6 +68,7 @@ app.include_router(paper_router, prefix="/api/paper")
 app.include_router(conversation_router, prefix="/api/conversation")
 app.include_router(message_router, prefix="/api/message")
 app.include_router(highlight_router, prefix="/api/highlight")
+app.include_router(brain_router, prefix="/api/brain")
 app.include_router(annotation_router, prefix="/api/annotation")
 app.include_router(projects_router, prefix="/api/projects")
 app.include_router(project_papers_router, prefix="/api/projects/papers")

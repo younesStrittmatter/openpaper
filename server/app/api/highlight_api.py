@@ -9,10 +9,11 @@ from app.database.crud.highlight_crud import (
     highlight_crud,
 )
 from app.database.database import get_db
-from app.database.models import RoleType
+from app.database.models import Paper, RoleType
 from app.database.telemetry import track_event
+from app.openpaper_sync.integration import sync_user_highlight_to_vault
 from app.schemas.user import CurrentUser
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -46,6 +47,7 @@ class UpdateHighlightRequest(BaseModel):
 @highlight_router.post("")
 async def create_highlight(
     request: CreateHighlightRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_required_user),
 ) -> JSONResponse:
@@ -70,6 +72,18 @@ async def create_highlight(
             raise ValueError("Failed to create highlight, please check the input data.")
 
         track_event("highlight_created", user_id=str(current_user.id), db=db)
+
+        paper = (
+            db.query(Paper).filter(Paper.id == highlight.paper_id).first()
+        )
+        background_tasks.add_task(
+            sync_user_highlight_to_vault,
+            paper_title=paper.title if paper else None,
+            paper_file_url=paper.file_url if paper else None,
+            raw_text=highlight.raw_text,
+            page_number=highlight.page_number,
+            highlight_id=highlight.id,
+        )
 
         return JSONResponse(
             status_code=201,
@@ -147,6 +161,7 @@ async def delete_highlight(
 async def update_highlight(
     highlight_id: str,
     request: UpdateHighlightRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_required_user),
 ) -> JSONResponse:
@@ -179,6 +194,16 @@ async def update_highlight(
             raise ValueError("Failed to update highlight, please check the input data.")
 
         track_event("highlight_updated", user_id=str(current_user.id), db=db)
+
+        paper = db.query(Paper).filter(Paper.id == highlight.paper_id).first()
+        background_tasks.add_task(
+            sync_user_highlight_to_vault,
+            paper_title=paper.title if paper else None,
+            paper_file_url=paper.file_url if paper else None,
+            raw_text=highlight.raw_text,
+            page_number=highlight.page_number,
+            highlight_id=highlight.id,
+        )
 
         return JSONResponse(status_code=200, content=highlight.to_dict())
     except ValueError as e:

@@ -1,3 +1,6 @@
+# Vault symlink (second brain project); never commit
+.brain
+
 server/.venv/
 server/__pycache__
 server/.env

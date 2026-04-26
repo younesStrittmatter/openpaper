@@ -783,6 +783,7 @@ export function SidePanelContent({
                                         composeHighlightId={composeHighlightId}
                                         onComposeHighlightDismiss={onComposeHighlightDismiss}
                                         addAnnotation={addAnnotation}
+                                        paperId={id}
                                     />
                                 </div>
                             )

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { File, User as UserIcon } from 'lucide-react';
 
 import {
@@ -12,6 +12,8 @@ import { BasicUser } from "@/lib/auth";
 import { cn, formatAnnotationDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { CollapsibleNoteText } from '@/components/CollapsibleNoteText';
+import { fetchFromApi } from '@/lib/api';
+import { toast } from 'sonner';
 
 const ITEM_BG_MAP: Record<HighlightColor, string> = {
 	yellow: "bg-yellow-50 dark:bg-yellow-950/20",
@@ -80,6 +82,8 @@ interface AnnotationsViewProps {
 	onComposeHighlightDismiss?: (cancelledHighlightId?: string | null) => void;
 	addAnnotation?: (highlightId: string, content: string) => Promise<PaperHighlightAnnotation>;
 	readonly?: boolean;
+	/** When set, shows an action to distill highlights into the vault brain note */
+	paperId?: string;
 }
 
 interface AnnotationThread {
@@ -98,6 +102,7 @@ export function AnnotationsView({
 	onComposeHighlightDismiss,
 	addAnnotation,
 	readonly = false,
+	paperId,
 }: AnnotationsViewProps) {
 	const firstAnnotationRefs = useRef<Record<string, HTMLDivElement | null>>({});
 	const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -257,6 +262,28 @@ export function AnnotationsView({
 		onComposeHighlightDismiss?.(composeHighlightId);
 	};
 
+	const handleDistill = useCallback(async () => {
+		if (!paperId) return;
+		try {
+			const preview = (await fetchFromApi("/api/brain/distill", {
+				method: "POST",
+				body: JSON.stringify({ paper_id: paperId, confirm: false }),
+			})) as { bullets: string };
+			const ok = window.confirm(
+				`Append these patterns to your vault?\n\n${preview.bullets}`
+			);
+			if (ok) {
+				await fetchFromApi("/api/brain/distill", {
+					method: "POST",
+					body: JSON.stringify({ paper_id: paperId, confirm: true }),
+				});
+				toast.success("Saved patterns to vault");
+			}
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : "Distill failed");
+		}
+	}, [paperId]);
+
 	const handleReplySave = async (highlightId: string) => {
 		if (!addAnnotation || !replyDraft.trim() || isReplySaving) return;
 		setIsReplySaving(true);
@@ -272,7 +299,12 @@ export function AnnotationsView({
 
 	if (threads.length === 0 && !composeHighlightId) {
 		return (
-			<div className="flex flex-col gap-4 text-center">
+			<div className="flex flex-col gap-4 text-center px-4">
+				{paperId && !readonly ? (
+					<Button variant="outline" size="sm" className="mx-auto" onClick={() => void handleDistill()}>
+						Distill into brain
+					</Button>
+				) : null}
 				<p className="text-secondary-foreground text-sm">
 					There are no annotations for this paper.
 				</p>
@@ -282,6 +314,13 @@ export function AnnotationsView({
 
 	return (
 		<div className="flex flex-col h-full">
+			{paperId && !readonly ? (
+				<div className="flex justify-end px-4 py-2 border-b border-border shrink-0">
+					<Button variant="outline" size="sm" onClick={() => void handleDistill()}>
+						Distill into brain
+					</Button>
+				</div>
+			) : null}
 			<div className="flex-1 overflow-auto" ref={scrollContainerRef}>
 				{composeHighlightId && addAnnotation && !readonly && (
 					<div

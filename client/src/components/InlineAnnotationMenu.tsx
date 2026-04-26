@@ -4,7 +4,9 @@ import {
 
 import { useEffect, useState, useRef } from "react";
 import { Button } from "./ui/button";
-import { Bookmark, Copy, Highlighter, MessageCircle, Minus } from "lucide-react";
+import { Bookmark, BookMarked, Bot, Copy, Highlighter, MessageCircle, Minus } from "lucide-react";
+import { fetchFromApi } from "@/lib/api";
+import { toast } from "sonner";
 
 interface InlineAnnotationMenuProps {
     selectedText: string;
@@ -24,7 +26,7 @@ interface InlineAnnotationMenuProps {
 
 // Compact horizontal card — always rendered below the anchor
 const MENU_HEIGHT = 40;
-const MENU_WIDTH = 300;
+const MENU_WIDTH = 380;
 const MENU_OFFSET = 6;
 
 interface ActionButtonProps {
@@ -80,31 +82,6 @@ export default function InlineAnnotationMenu(props: InlineAnnotationMenuProps) {
         const top = spaceBelow >= MENU_HEIGHT
             ? tooltipPosition.y + MENU_OFFSET
             : tooltipPosition.y - MENU_HEIGHT - MENU_OFFSET;
-        // #region agent log
-        fetch("http://127.0.0.1:7848/ingest/1ffc24a3-d0c6-4802-9576-899d9a9fb32b", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Debug-Session-Id": "434c20",
-            },
-            body: JSON.stringify({
-                sessionId: "434c20",
-                hypothesisId: "H3",
-                location: "InlineAnnotationMenu.tsx:menuPosition",
-                message: "computed menu top",
-                data: {
-                    anchorY: tooltipPosition.y,
-                    innerHeight: window.innerHeight,
-                    spaceBelow,
-                    branchBelow: spaceBelow >= MENU_HEIGHT,
-                    top,
-                    left,
-                },
-                timestamp: Date.now(),
-                runId: "pre-fix",
-            }),
-        }).catch(() => {});
-        // #endregion
         setMenuPosition({ left, top });
     }, [tooltipPosition]);
 
@@ -216,6 +193,65 @@ export default function InlineAnnotationMenu(props: InlineAnnotationMenuProps) {
                             Array.from(new Set([...prev, selectedText]))
                         );
                         close();
+                    }}
+                />
+
+                <ActionButton
+                    icon={<Bot size={11} />}
+                    label="Coworker"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        void (async () => {
+                            try {
+                                const data = await fetchFromApi("/api/brain/ask-coworker", {
+                                    method: "POST",
+                                    body: JSON.stringify({
+                                        messages: [
+                                            {
+                                                role: "user",
+                                                content:
+                                                    "The reader highlighted this passage from a PDF. Give a short, practical reaction in 2 to 4 sentences.\n\n" +
+                                                    selectedText,
+                                            },
+                                        ],
+                                        stream: false,
+                                    }),
+                                }) as { text: string };
+                                toast.message("Coworker", { description: data.text });
+                            } catch (err) {
+                                toast.error(err instanceof Error ? err.message : "Coworker failed");
+                            } finally {
+                                close();
+                            }
+                        })();
+                    }}
+                />
+
+                <ActionButton
+                    icon={<BookMarked size={11} />}
+                    label="Cite"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        void (async () => {
+                            try {
+                                const data = await fetchFromApi("/api/brain/check-citation", {
+                                    method: "POST",
+                                    body: JSON.stringify({ reference: selectedText.trim() }),
+                                }) as {
+                                    level: string;
+                                    confidence: number;
+                                    source: string;
+                                    metadata: Record<string, unknown>;
+                                };
+                                toast.message(`Citation: ${data.level}`, {
+                                    description: `confidence ${data.confidence.toFixed(2)} via ${data.source}`,
+                                });
+                            } catch (err) {
+                                toast.error(err instanceof Error ? err.message : "Citation check failed");
+                            } finally {
+                                close();
+                            }
+                        })();
                     }}
                 />
 
